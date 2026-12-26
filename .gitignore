@@ -1,5 +1,7 @@
 /target/
 /data/
+__pycache__/
+*.pyc
 *.bin
 *.book
 *.dylib
