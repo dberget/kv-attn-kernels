@@ -562,8 +562,8 @@ void kv_k2_v2_attention(
     const double   *hsign,
     double         *out
 ) {
-    const double alpha_d = 0.12751743519101532;       /* log2(e) / sqrt(128) */
-    const double inv_2d_log2e = 0.005635526510786153; /* log2(e) / (2 * 128) */
+    const double alpha_d = 0.12751743082459868;       /* log2(e) / sqrt(128) */
+    const double inv_2d_log2e = 0.005635527503472513; /* log2(e) / (2 * 128) */
     size_t w_rec = nh - 16;
     size_t dp0 = w_rec + nu - 1;
 

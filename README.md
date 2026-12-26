@@ -2,6 +2,7 @@
 
 Zero-dependency CPU decode kernels for both **v1** and **v2** of a **hybrid sparse-retrieval + $O(\log t)$ dyadic-summary KV-cache attention mechanism** (RoPE + GQA), available as:
 - **Single-header C99** ([`c/kv_attn.h`](c/kv_attn.h)) — drop-in for C/C++/`llama.cpp`, with ARM64 NEON + portable C99 fallback
+- **Readable pure-Python reference** ([`python/reference.py`](python/reference.py)) — zero dependencies (Python 3 stdlib only), 1-to-1 with the math + Chan-Welford round-trip & C99 cross-check
 - **Python `ctypes` wrapper** ([`python/kv_attn.py`](python/kv_attn.py)) — auto-compiles `c/kv_attn.h` with `cc -O3` (no Rust or `pip` packages required)
 - **Standalone Rust workspace** (`crates/`) — zero external crates
 
@@ -51,9 +52,9 @@ At decode step $t$, past tokens $[0, t]$ are partitioned into three **disjoint**
 
 ### Python / C99 (No Rust required — just `python3` + `cc`)
 ```bash
-python3 python/kv_attn.py
+python3 python/reference.py   # pure-Python math reference + Welford & C99 verification
+python3 python/kv_attn.py     # compiles c/kv_attn.h (-O3) and benchmarks all 4 kernels via ctypes
 ```
-Compiles `c/kv_attn.h` with `cc -O3`, generates synthetic test data, benchmarks all 4 kernels via `ctypes`, and cross-checks outputs against the Rust binaries if built.
 
 ### C / C++ Single-Header Integration
 ```c
@@ -73,6 +74,7 @@ chmod +x bench.sh
 ├── c/
 │   └── kv_attn.h                        # Single-header C99 implementation (v1 & v2, NEON + portable)
 ├── python/
+│   ├── reference.py                     # Pure-Python stdlib reference (1-to-1 with equations + tests)
 │   └── kv_attn.py                       # Auto-compiling Python ctypes wrapper, benchmark & cross-check
 ├── Cargo.toml                           # Rust workspace (4 crates, zero external dependencies)
 ├── bench.sh                             # Rust benchmark runner
