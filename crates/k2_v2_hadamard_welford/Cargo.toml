@@ -1,0 +1,12 @@
+[package]
+name = "k2_v2_hadamard_welford"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "k2_v2_hadamard_welford"
+path = "src/lib.rs"
+
+[[bin]]
+name = "k2_v2_hadamard_welford"
+path = "src/main.rs"

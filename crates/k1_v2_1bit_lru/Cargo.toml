@@ -1,0 +1,12 @@
+[package]
+name = "k1_v2_1bit_lru"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "k1_v2_1bit_lru"
+path = "src/lib.rs"
+
+[[bin]]
+name = "k1_v2_1bit_lru"
+path = "src/main.rs"

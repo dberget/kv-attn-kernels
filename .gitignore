@@ -1,0 +1,5 @@
+/target/
+/data/
+*.bin
+*.book
+.DS_Store

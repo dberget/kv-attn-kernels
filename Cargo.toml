@@ -1,0 +1,13 @@
+[workspace]
+members = [
+    "crates/k1_block_scorer",
+    "crates/k2_attention",
+    "crates/k1_v2_1bit_lru",
+    "crates/k2_v2_hadamard_welford",
+]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

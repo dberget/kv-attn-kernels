@@ -1,0 +1,12 @@
+[package]
+name = "k1_block_scorer"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "k1_block_scorer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "k1_block_scorer"
+path = "src/main.rs"
