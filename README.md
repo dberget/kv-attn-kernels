@@ -6,7 +6,7 @@ Zero-dependency CPU decode kernels for both **v1** and **v2** of a **hybrid spar
 - **Python `ctypes` wrapper** ([`python/kv_attn.py`](python/kv_attn.py)) — auto-compiles `c/kv_attn.h` with `cc -O3` (no Rust or `pip` packages required)
 - **Standalone Rust workspace** (`crates/`) — zero external crates
 
-> **Attribution & Upstream Projects:** Based on the `FoldKV` / `MonoidFoldCache` formulation shared by [@whyarethis](https://x.com/whyarethis/status/2136571946267799797) and its [v2 revision](https://x.com/whyarethis/status/2136639054125089134) (Hadamard rotation $U$, 1-bit LRU-aware retrieval, and Chan-Welford downdates).
+> **Attribution & Upstream Projects:** v1 is based on the `FoldKV` / `MonoidFoldCache` formulation shared by [@whyarethis](https://x.com/whyarethis/status/2136571946267799797) ([launch thread](https://x.com/whyarethis/status/2136639054125089134)); v2 implements a community revision from the thread (Hadamard rotation $U$, 1-bit LRU-aware retrieval, Q5/Q4, and Chan-Welford downdates).
 > - Full PyTorch / HuggingFace implementation & model benchmarks: **[`project-89/coherence-llm`](https://github.com/project-89/coherence-llm)**
 > - Compiled `llama.cpp` runtime fork (`--fold-kv` / `--fold-unfold`): **[`project-89/llama.cpp-fold`](https://github.com/project-89/llama.cpp-fold)**
 >
