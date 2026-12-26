@@ -6,9 +6,11 @@ Zero-dependency CPU decode kernels for both **v1** and **v2** of a **hybrid spar
 - **Python `ctypes` wrapper** ([`python/kv_attn.py`](python/kv_attn.py)) — auto-compiles `c/kv_attn.h` with `cc -O3` (no Rust or `pip` packages required)
 - **Standalone Rust workspace** (`crates/`) — zero external crates
 
-> **Attribution:** Based on the KV-cache attention formulation shared by [@whyarethis](https://x.com/whyarethis/status/2136571946267799797) and its v2 revision (Hadamard rotation $U$, 1-bit LRU-aware retrieval, and Chan-Welford downdates).
+> **Attribution & Upstream Projects:** Based on the `FoldKV` / `MonoidFoldCache` formulation shared by [@whyarethis](https://x.com/whyarethis/status/2136571946267799797) and its v2 revision (Hadamard rotation $U$, 1-bit LRU-aware retrieval, and Chan-Welford downdates).
+> - Full PyTorch / HuggingFace implementation & model benchmarks: **[`project-89/coherence-llm`](https://github.com/project-89/coherence-llm)**
+> - Compiled `llama.cpp` runtime fork (`--fold-kv` / `--fold-unfold`): **[`project-89/llama.cpp-fold`](https://github.com/project-89/llama.cpp-fold)**
 >
-> **Scope:** Standalone CPU decode kernels (`f64` for non-quantized paths, matching the mathematical specification directly) with reproducible benchmarks and cross-language verification — not a full `llama.cpp` / `candle` / `vLLM` integration or GPU/Metal kernel.
+> **Scope:** Standalone CPU decode kernels (`f64` for non-quantized paths, matching the mathematical specification directly) with reproducible benchmarks and cross-language verification — focused on the quantized block-retrieval and fused-attention hot loops rather than a full model runtime.
 
 ---
 
