@@ -1,10 +1,13 @@
-# Hybrid Sparse + Dyadic KV-Cache Attention Kernels (Rust)
+# Hybrid Sparse + Dyadic KV-Cache Attention Kernels (C99, Python & Rust)
 
-Zero-dependency CPU decode kernels for both **v1** and **v2** of a **hybrid sparse-retrieval + $O(\log t)$ dyadic-summary KV-cache attention mechanism** (RoPE + GQA), implemented in standalone Rust.
+Zero-dependency CPU decode kernels for both **v1** and **v2** of a **hybrid sparse-retrieval + $O(\log t)$ dyadic-summary KV-cache attention mechanism** (RoPE + GQA), available as:
+- **Single-header C99** ([`c/kv_attn.h`](c/kv_attn.h)) — drop-in for C/C++/`llama.cpp`, with ARM64 NEON + portable C99 fallback
+- **Python `ctypes` wrapper** ([`python/kv_attn.py`](python/kv_attn.py)) — auto-compiles `c/kv_attn.h` with `cc -O3` (no Rust or `pip` packages required)
+- **Standalone Rust workspace** (`crates/`) — zero external crates
 
 > **Attribution:** Based on the KV-cache attention formulation shared by [@whyarethis](https://x.com/whyarethis/status/2136571946267799797) and its v2 revision (Hadamard rotation $U$, 1-bit LRU-aware retrieval, and Chan-Welford downdates).
 >
-> **Scope:** Standalone CPU decode kernels (`f64` for non-quantized paths, matching the mathematical specification directly) with reproducible benchmarks — not a full `llama.cpp` / `candle` / `vLLM` integration or GPU/Metal kernel.
+> **Scope:** Standalone CPU decode kernels (`f64` for non-quantized paths, matching the mathematical specification directly) with reproducible benchmarks and cross-language verification — not a full `llama.cpp` / `candle` / `vLLM` integration or GPU/Metal kernel.
 
 ---
 
@@ -21,7 +24,7 @@ At decode step $t$, past tokens $[0, t]$ are partitioned into three **disjoint**
    - **v2:** Numerically stable **Chan's parallel Welford merge ($\diamond$) & exact inverse-Welford downdate ($\diamond^{-1}$)**, base-2 softmax, and a single final inverse Walsh-Hadamard transform $U^\top$ on $y_t$.
 
 ### Implementation Notes & Technical Caveats
-- **$\Pi_B$ fix in v2 retrieval:** The v2 equation applies the low-frequency RoPE mask $\Pi_B$ before Hadamard rotation on keys ($\bar{u}_b = \frac{1}{|b|}\sum U \Pi_B k_j^{(0)}$) but omits $\Pi_B$ on $q_{t,g}^{(0)}$. Since $U$ mixes all coordinates within each $r$-block, `k1_v2_1bit_lru` assumes $\operatorname{sgn}(U \Pi_B q_{t,g}^{(0)})$ so masked high-frequency channels don't pollute the sign bits.
+- **$\Pi_B$ fix in v2 retrieval:** The v2 equation applies the low-frequency RoPE mask $\Pi_B$ before Hadamard rotation on keys ($\bar{u}_b = \frac{1}{|b|}\sum U \Pi_B k_j^{(0)}$) but omits $\Pi_B$ on $q_{t,g}^{(0)}$. Since $U$ mixes all coordinates within each $r$-block, our v2 Kernel 1 assumes $\operatorname{sgn}(U \Pi_B q_{t,g}^{(0)})$ so masked high-frequency channels don't pollute the sign bits.
 - **RoPE frame note:** Both v1 and v2 compact positions on Branch 1 ($\tilde{p}_t(j) < S + (k + W_B)B$) while evaluating Branch 2 ($\mathcal{M}_t \ominus \mathcal{U}_t$) at the raw distance $t - \bar{p}_b$ without modeling RoPE phase dispersion across large dyadic buckets.
 
 ---
@@ -30,40 +33,51 @@ At decode step $t$, past tokens $[0, t]$ are partitioned into three **disjoint**
 
 ### Kernel 1: GQA Block Scorer + Top-32 ($N = 8{,}192$ blocks = 262,144 tokens @ $B=32$, $G=4$)
 
-| Version & Crate | Method | Pure Rust (`--release`) | Notes |
-|---|---|---:|---|
-| **v1** (`crates/k1_block_scorer`) | 4-bit exact SIMD upper-bound pruning | **0.0806 ms** | 9.8 ns/block, NEON `vmull_u8` (~97% blocks pruned), bit-exact top-32 |
-| **v2** (`crates/k1_v2_1bit_lru`) | **1-bit XNOR+popcount + LRU bonus** | **0.0165 ms** | **4.9× faster than v1 NEON, 2.0 ns/block**, zero external crates |
+| Version | Method | C99 / Python `ctypes` | Rust (`--release`) | Notes |
+|---|---|---:|---:|---|
+| **v1** | 4-bit exact SIMD upper-bound pruning | **0.0650 ms** | **0.0806 ms** | **7.9 ns/block**, NEON `vmull_u8` (~97% pruned), bit-exact top-32 |
+| **v2** | **1-bit XNOR+popcount + LRU bonus** | **0.0181 ms** | **0.0165 ms** | **2.0 ns/block**, zero external deps |
 
 ### Kernel 2: Fused $\mathcal{U}_t$ + Hot $\mathcal{H}_t$ + Dyadic $\mathcal{M}_t \ominus \mathcal{U}_t$ Attention ($2{,}048 + 272 + 12$ tokens, $d=128$)
 
-| Version & Crate | Method | Pure Rust (`--release`) | Notes |
-|---|---|---:|---|
-| **v1** (`crates/k2_attention`) | 4-way parallel + $Q_3$ factoring + reg-resident V | **0.281–0.333 ms** | Exact `< 1e-10` vs reference |
-| **v2** (`crates/k2_v2_hadamard_welford`) | Block-16 FWHT $U$ + $U\mu_K$ + 5-bit K / 4-bit V + Chan-Welford $\diamond^{-1}$ + `exp2` + $U^\top$ | **0.783 ms** | Full v2 pipeline including per-token FWHT & exact Welford downdates |
+| Version | Method | C99 / Python `ctypes` | Rust (`--release`) | Notes |
+|---|---|---:|---:|---|
+| **v1** | 3-bit K/V factoring + reg-resident V | **0.1782 ms** | **0.281–0.333 ms** | C99 vs Rust max error `1.67e-16` |
+| **v2** | Block-16 FWHT $U$ + $U\mu_K$ + 5-bit K / 4-bit V + Chan-Welford $\diamond^{-1}$ + `exp2` + $U^\top$ | **0.9642 ms** | **0.783 ms** | C99 vs Rust max error `1.11e-16` |
 
 ---
 
 ## Quick Start
 
+### Python / C99 (No Rust required — just `python3` + `cc`)
+```bash
+python3 python/kv_attn.py
+```
+Compiles `c/kv_attn.h` with `cc -O3`, generates synthetic test data, benchmarks all 4 kernels via `ctypes`, and cross-checks outputs against the Rust binaries if built.
+
+### C / C++ Single-Header Integration
+```c
+#define KV_ATTN_IMPLEMENTATION
+#include "c/kv_attn.h"
+```
+
+### Rust Workspace
 ```bash
 chmod +x bench.sh
 ./bench.sh
 ```
 
-Or build all 4 zero-dependency Rust crates directly:
-
-```bash
-cargo build --release
-```
-
 ## Layout
 
 ```text
-├── Cargo.toml                           # Workspace (4 crates, zero external dependencies)
-├── bench.sh                             # Generates v1 & v2 data, builds release, runs all 4 benchmarks
+├── c/
+│   └── kv_attn.h                        # Single-header C99 implementation (v1 & v2, NEON + portable)
+├── python/
+│   └── kv_attn.py                       # Auto-compiling Python ctypes wrapper, benchmark & cross-check
+├── Cargo.toml                           # Rust workspace (4 crates, zero external dependencies)
+├── bench.sh                             # Rust benchmark runner
 ├── crates/
-│   ├── k1_block_scorer/                 # v1 Kernel 1: 4-bit GQA block scorer (NEON on aarch64)
+│   ├── k1_block_scorer/                 # v1 Kernel 1: 4-bit GQA block scorer (NEON)
 │   ├── k2_attention/                    # v1 Kernel 2: 3-bit U_t + hot H_t + dyadic M_t\U_t
 │   ├── k1_v2_1bit_lru/                  # v2 Kernel 1: 1-bit Hadamard XNOR+popcount + LRU bonus
 │   └── k2_v2_hadamard_welford/          # v2 Kernel 2: FWHT U + U*mu_K + Q5/Q4 + Welford diamond^-1 + U^T
